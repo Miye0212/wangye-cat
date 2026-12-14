@@ -5,17 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>像素黑猫 · Pixel Cat</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
-    html,
-    body {
+    html, body {
       width: 100%;
       height: 100%;
       margin: 0;
       overflow: hidden;
-      background: #ffffff;
+      background: #fff;
       font-family: "Courier New", monospace;
       -webkit-tap-highlight-color: transparent;
     }
@@ -53,7 +50,7 @@
 <body>
   <main id="stage">
     <canvas id="cat" width="80" height="80" aria-label="可点击互动的像素黑猫"></canvas>
-    <div class="hint">点击小猫 · 跳跃</div>
+    <div class="hint">移动光标看小猫 · 点击小猫让它跳跃</div>
   </main>
 
   <script>
@@ -69,36 +66,29 @@
 
       const COLORS = {
         cat: "#17151f",
-        eye: "#c5aaff",
+        ear: "#383344",
+        eye: "#b79aeF",
         decor: "#9878e0",
-        decorLight: "#c5aaff"
+        decorLight: "#b79aef"
       };
+
+      const JUMP_DURATION = 0.48;
+      const JUMP_HEIGHT = 7;
 
       let time = 0;
       let lastTime = 0;
       let jumpTime = 0;
       let jumping = false;
       let jumpY = 0;
-
-      const JUMP_DURATION = 0.48;
-      const JUMP_HEIGHT = 7;
       const particles = [];
+      const pointer = { x: 40, y: 40 };
 
-      const starMap = [
-        [0, 0, 1, 0, 0],
-        [0, 1, 1, 1, 0],
-        [1, 1, 1, 1, 1],
-        [0, 1, 1, 1, 0],
-        [0, 0, 1, 0, 0]
+      const stars = [
+        [[0, 0, 1, 0, 0], [0, 1, 1, 1, 0], [1, 1, 1, 1, 1], [0, 1, 1, 1, 0], [0, 0, 1, 0, 0]],
+        [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
       ];
 
-      const plusMap = [
-        [0, 1, 0],
-        [1, 1, 1],
-        [0, 1, 0]
-      ];
-
-      const ringMap = [
+      const ring = [
         [0, 1, 1, 1, 0],
         [1, 0, 0, 0, 1],
         [1, 0, 0, 0, 1],
@@ -110,7 +100,6 @@
         { x: 18, y: 22, type: "star", phase: 0.2 },
         { x: 54, y: 15, type: "star", phase: 1.4 },
         { x: 59, y: 20, type: "ring", phase: 2.2 },
-        { x: 18, y: 24, type: "ring", phase: 0.7 },
         { x: 60, y: 51, type: "plus", phase: 1.1 },
         { x: 54, y: 56, type: "ring", phase: 2.6 },
         { x: 25, y: 54, type: "star", phase: 3.2 },
@@ -119,14 +108,46 @@
         { x: 68, y: 37, type: "dot", phase: 1.8 }
       ];
 
+      // 每一行由一个或多个 [起点, 终点] 像素区间组成。
+      const catRows = [
+        [[22, 22], [31, 31]],
+        [[21, 23], [30, 33]],
+        [[20, 24], [29, 34]],
+        [[19, 35]],
+        [[17, 36]],
+        [[14, 37]],
+        [[12, 39]],
+        [[10, 41]],
+        [[10, 42]],
+        [[10, 42]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 43]],
+        [[10, 42]],
+        [[11, 41]],
+        [[12, 40]],
+        [[13, 39]],
+        [[14, 38]],
+        [[15, 37]],
+        [[16, 36]],
+        [[17, 35]],
+        [[18, 34]],
+        [[19, 33]],
+        [[20, 32]],
+        [[21, 31]]
+      ];
+
       function drawPixelMap(map, x, y, color) {
         ctx.fillStyle = color;
-
         for (let row = 0; row < map.length; row++) {
           for (let col = 0; col < map[row].length; col++) {
-            if (map[row][col]) {
-              ctx.fillRect(x + col, y + row, 1, 1);
-            }
+            if (map[row][col]) ctx.fillRect(x + col, y + row, 1, 1);
           }
         }
       }
@@ -134,101 +155,59 @@
       function drawDecor() {
         for (const item of decor) {
           const pulse = 0.55 + 0.45 * Math.sin(time * 2.5 + item.phase);
-          const driftX = Math.round(Math.sin(time * 0.8 + item.phase) * 1.2);
-          const driftY = Math.round(Math.cos(time * 1.1 + item.phase) * 1.2);
-          const x = item.x + driftX;
-          const y = item.y + driftY;
+          const x = item.x + Math.round(Math.sin(time * 0.8 + item.phase) * 1.2);
+          const y = item.y + Math.round(Math.cos(time * 1.1 + item.phase) * 1.2);
 
           ctx.globalAlpha = 0.35 + pulse * 0.65;
-          ctx.shadowColor = COLORS.decor;
-          ctx.shadowBlur = 3 + pulse * 5;
 
           if (item.type === "star") {
-            drawPixelMap(starMap, x - 2, y - 2, COLORS.decorLight);
+            drawPixelMap(stars[0], x - 2, y - 2, COLORS.decorLight);
           } else if (item.type === "plus") {
-            drawPixelMap(plusMap, x - 1, y - 1, COLORS.decorLight);
+            drawPixelMap(stars[1], x - 1, y - 1, COLORS.decorLight);
           } else if (item.type === "ring") {
-            drawPixelMap(ringMap, x - 2, y - 2, COLORS.decor);
+            drawPixelMap(ring, x - 2, y - 2, COLORS.decor);
           } else {
             ctx.fillStyle = COLORS.decorLight;
             ctx.fillRect(x, y, 1, 1);
           }
-
-          ctx.shadowBlur = 0;
         }
-
         ctx.globalAlpha = 1;
-      }
-
-      function drawTail(offsetY) {
-        // 像素块组成的阶梯尾巴，从猫身左侧向上翘起。
-        const steps = [
-          [20, 42], [18, 41], [16, 40], [14, 38],
-          [12, 36], [10, 34], [9, 32], [9, 30]
-        ];
-
-        ctx.fillStyle = COLORS.cat;
-
-        for (let i = 0; i < steps.length; i++) {
-          const [x, y] = steps[i];
-          const size = i < 2 ? 3 : 2;
-          ctx.fillRect(x, y + offsetY, size, size);
-        }
       }
 
       function drawCat() {
         const breathe = Math.round(Math.sin(time * 2) * 0.5);
-        const offsetY = breathe + Math.round(jumpY);
-        const originX = 20;
-        const originY = 20 + offsetY;
-        const pixel = 2;
-
-        drawTail(offsetY);
-
-        // 连体的不规则轮廓：宽头部、尖耳朵和平底身体。
-        const silhouette = [
-          "........#..#........",
-          ".......###.###......",
-          "......#########.....",
-          ".....###########....",
-          "....#############...",
-          "...###############..",
-          "..#################.",
-          ".###################",
-          "####################",
-          "####################",
-          "####################",
-          "####################",
-          ".##################..",
-          "..################...",
-          "...##############...."
-        ];
+        const originX = 12;
+        const originY = 18 + breathe + Math.round(jumpY);
 
         ctx.fillStyle = COLORS.cat;
-
-        for (let row = 0; row < silhouette.length; row++) {
-          for (let col = 0; col < silhouette[row].length; col++) {
-            if (silhouette[row][col] === "#") {
-              ctx.fillRect(
-                originX + col * pixel,
-                originY + row * pixel,
-                pixel,
-                pixel
-              );
-            }
+        for (let row = 0; row < catRows.length; row++) {
+          for (const [start, end] of catRows[row]) {
+            ctx.fillRect(originX + start, originY + row, end - start + 1, 1);
           }
         }
 
-        // 耳朵内侧的暗色像素。
-        ctx.fillStyle = "#383344";
-        ctx.fillRect(originX + 16 * pixel, originY + 3 * pixel, pixel, 3 * pixel);
-        ctx.fillRect(originX + 17 * pixel, originY + 4 * pixel, pixel, 2 * pixel);
-        ctx.fillRect(originX + 4 * pixel, originY + 4 * pixel, pixel, 2 * pixel);
+        // 耳朵内侧像素
+        ctx.fillStyle = COLORS.ear;
+        ctx.fillRect(originX + 21, originY + 3, 2, 3);
+        ctx.fillRect(originX + 32, originY + 3, 2, 3);
+        ctx.fillRect(originX + 19, originY + 5, 2, 2);
+        ctx.fillRect(originX + 34, originY + 5, 2, 2);
 
-        // 两条短竖线眼睛，不绘制鼻子或嘴巴。
+        // 瞳孔随光标方向轻微移动
+        const eyes = [originX + 23, originX + 35];
         ctx.fillStyle = COLORS.eye;
-        ctx.fillRect(originX + 8 * pixel, originY + 10 * pixel, 1, 4);
-        ctx.fillRect(originX + 14 * pixel, originY + 10 * pixel, 1, 4);
+
+        for (const eyeX of eyes) {
+          const eyeCenterX = eyeX;
+          const eyeCenterY = originY + 18;
+          const dx = pointer.x - eyeCenterX;
+          const dy = pointer.y - eyeCenterY;
+          const distance = Math.hypot(dx, dy) || 1;
+          const offsetX = Math.round((dx / distance) * 1.2);
+          const offsetY = Math.round((dy / distance) * 1.2);
+
+          ctx.fillRect(eyeX + offsetX, originY + 17 + offsetY, 2, 4);
+        }
       }
 
       function spawnParticles(x, y) {
@@ -249,46 +228,43 @@
 
       function updateParticles(dt) {
         for (let i = particles.length - 1; i >= 0; i--) {
-          const particle = particles[i];
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 45 * dt;
+          p.life -= dt;
 
-          particle.x += particle.vx * dt;
-          particle.y += particle.vy * dt;
-          particle.vy += 45 * dt;
-          particle.life -= dt;
-
-          if (particle.life <= 0) {
-            particles.splice(i, 1);
-          }
+          if (p.life <= 0) particles.splice(i, 1);
         }
       }
 
       function drawParticles() {
         ctx.fillStyle = COLORS.decorLight;
-        ctx.shadowColor = COLORS.decor;
-        ctx.shadowBlur = 4;
 
-        for (const particle of particles) {
-          ctx.globalAlpha = Math.max(0, particle.life);
-          ctx.fillRect(
-            Math.round(particle.x),
-            Math.round(particle.y),
-            particle.size,
-            particle.size
-          );
+        for (const p of particles) {
+          ctx.globalAlpha = Math.min(1, p.life);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
         }
 
         ctx.globalAlpha = 1;
-        ctx.shadowBlur = 0;
       }
 
       function getCanvasPoint(event) {
         const rect = canvas.getBoundingClientRect();
-
         return {
           x: (event.clientX - rect.left) * W / rect.width,
           y: (event.clientY - rect.top) * H / rect.height
         };
       }
+
+      canvas.addEventListener("pointermove", (event) => {
+        Object.assign(pointer, getCanvasPoint(event));
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        pointer.x = 40;
+        pointer.y = 40;
+      });
 
       canvas.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -303,9 +279,7 @@
       });
 
       function loop(now) {
-        if (!lastTime) {
-          lastTime = now;
-        }
+        if (!lastTime) lastTime = now;
 
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
@@ -324,7 +298,6 @@
         }
 
         updateParticles(dt);
-
         ctx.clearRect(0, 0, W, H);
         drawDecor();
         drawCat();
